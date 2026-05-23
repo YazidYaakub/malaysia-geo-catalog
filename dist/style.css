@@ -344,6 +344,87 @@ html, body {
   color: var(--cyan);
 }
 
+/* Export Section */
+.export-section {
+  background: rgba(0, 0, 0, 0.15);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.export-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.export-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.export-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan-glow);
+}
+
+.export-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: var(--bg-deep);
+}
+
+.export-btn-primary {
+  border-color: var(--cyan);
+  background: rgba(0, 212, 170, 0.1);
+}
+
+.export-btn-primary:hover {
+  background: rgba(0, 212, 170, 0.2);
+}
+
+.export-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.export-hint {
+  font-size: 10px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.export-note {
+  font-size: 9px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  padding: 8px;
+  background: rgba(255, 71, 87, 0.05);
+  border: 1px solid rgba(255, 71, 87, 0.15);
+  border-radius: 4px;
+}
+
+.export-note strong {
+  color: var(--amber);
+}
+
 /* ── Scene Stats ── */
 #scene-stats {
   display: flex;

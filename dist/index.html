@@ -119,6 +119,24 @@
       </div>
     </div>
 
+    <!-- Export Section -->
+    <div class="panel-section export-section">
+      <h3>Export Data</h3>
+      <div class="export-buttons">
+        <button id="export-csv" class="export-btn export-btn-primary" title="Export filtered scenes as CSV">
+          <span class="export-icon">📄</span> Export CSV
+        </button>
+        <button id="export-geojson" class="export-btn export-btn-disabled" disabled title="GeoJSON requires scene geometry not available in this dataset">
+          <span class="export-icon">🗺️</span> Export GeoJSON
+        </button>
+      </div>
+      <p class="export-hint" id="export-count">0 scenes match current filters</p>
+      <p class="export-note">
+        <strong>Note:</strong> GeoJSON export requires scene geometry (footprint polygons). 
+        This minimal dataset contains metadata only. CSV export includes all available fields.
+      </p>
+    </div>
+
   </div>
 </div>
 
@@ -138,6 +156,8 @@
   var dateFrom = document.getElementById('date-from');
   var dateTo = document.getElementById('date-to');
   var sceneRows = document.getElementById('scene-rows');
+  var exportCsvBtn = document.getElementById('export-csv');
+  var exportCount = document.getElementById('export-count');
 
   // State
   var scenes = [];
@@ -409,6 +429,102 @@
       html += '<div class="more-hint">Showing ' + max + ' of ' + list.length + ' scenes</div>';
     }
     sceneRows.innerHTML = html;
+  }
+
+  // Update export count display
+  function updateExportCount(count) {
+    if (exportCount) {
+      exportCount.textContent = count + ' scene' + (count !== 1 ? 's' : '') + ' match current filters';
+    }
+  }
+
+  // CSV Export functionality
+  function exportToCSV(filteredScenes) {
+    if (!filteredScenes || filteredScenes.length === 0) {
+      alert('No scenes to export. Adjust filters to include some scenes.');
+      return;
+    }
+
+    // CSV Header
+    var headers = ['scene_id', 'datetime', 'date', 'cloud_cover', 'tile_id', 'mgrs', 'thumbnail_url', 'states', 'state_codes'];
+    var csvRows = [headers.join(',')];
+
+    // CSV Rows
+    for (var i = 0; i < filteredScenes.length; i++) {
+      var s = filteredScenes[i];
+      var row = [
+        '"' + (s.scene_id || '').replace(/"/g, '""') + '"',
+        '"' + (s.datetime || '') + '"',
+        '"' + (s.datetime ? s.datetime.slice(0, 10) : '') + '"',
+        s.cloud_cover !== null ? s.cloud_cover.toFixed(2) : '',
+        '"' + (s.tile_id || '') + '"',
+        '"' + (s.mgrs || '') + '"',
+        '"' + (s.thumbnail_url || '') + '"',
+        '"' + (s.state_names ? s.state_names.join(', ') : '') + '"',
+        '"' + (s.states ? s.states.join(', ') : '') + '"'
+      ];
+      csvRows.push(row.join(','));
+    }
+
+    // Create and download file
+    var csvContent = csvRows.join('\n');
+    var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    var filename = 'geo-catalog-' + timestamp + '.csv';
+
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  // Store filtered scenes for export
+  var currentFilteredScenes = [];
+
+  // Hook into applyFilters to capture filtered scenes
+  var originalApplyFilters = applyFilters;
+  applyFilters = function() {
+    var maxCloud = parseInt(cloudSlider.value, 10);
+    var filtered = scenes.filter(function(s) {
+      return s.cloud_cover === null || s.cloud_cover <= maxCloud;
+    });
+
+    if (clickedGid) {
+      filtered = filtered.filter(function(s) {
+        return s.states && s.states.indexOf(clickedGid) !== -1;
+      });
+    }
+
+    if (dateFrom.value) {
+      var from = new Date(dateFrom.value + 'T00:00:00Z');
+      filtered = filtered.filter(function(s) {
+        return s.datetime && new Date(s.datetime) >= from;
+      });
+    }
+    if (dateTo.value) {
+      var to = new Date(dateTo.value + 'T23:59:59Z');
+      filtered = filtered.filter(function(s) {
+        return s.datetime && new Date(s.datetime) <= to;
+      });
+    }
+
+    currentFilteredScenes = filtered;
+    badgeFiltered.textContent = filtered.length;
+    statFiltered.textContent = filtered.length;
+    updateExportCount(filtered.length);
+    renderTable(filtered);
+  };
+
+  // Export button event listener
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener('click', function() {
+      exportToCSV(currentFilteredScenes);
+    });
   }
 
 })();
