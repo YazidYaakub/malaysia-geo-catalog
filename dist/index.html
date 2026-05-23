@@ -446,22 +446,27 @@
     }
 
     // CSV Header
-    var headers = ['scene_id', 'datetime', 'date', 'cloud_cover', 'tile_id', 'mgrs', 'thumbnail_url', 'states', 'state_codes'];
+    var headers = ['scene_id', 'datetime', 'date', 'cloud_cover', 'tile_id', 'mgrs', 'states', 'state_codes', 'item_url', 'data_browser_url', 'thumbnail_url'];
     var csvRows = [headers.join(',')];
 
     // CSV Rows
     for (var i = 0; i < filteredScenes.length; i++) {
       var s = filteredScenes[i];
+      var sceneId = s.scene_id || '';
+      var itemUrl = sceneId ? 'https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/' + sceneId : '';
+      var browserUrl = sceneId ? 'https://planetarycomputer.microsoft.com/explore?c=sentinel-2-l2a&i=' + sceneId : '';
       var row = [
-        '"' + (s.scene_id || '').replace(/"/g, '""') + '"',
+        '"' + sceneId.replace(/"/g, '""') + '"',
         '"' + (s.datetime || '') + '"',
         '"' + (s.datetime ? s.datetime.slice(0, 10) : '') + '"',
         s.cloud_cover !== null ? s.cloud_cover.toFixed(2) : '',
         '"' + (s.tile_id || '') + '"',
         '"' + (s.mgrs || '') + '"',
-        '"' + (s.thumbnail_url || '') + '"',
         '"' + (s.state_names ? s.state_names.join(', ') : '') + '"',
-        '"' + (s.states ? s.states.join(', ') : '') + '"'
+        '"' + (s.states ? s.states.join(', ') : '') + '"',
+        '"' + itemUrl + '"',
+        '"' + browserUrl + '"',
+        '"' + (s.thumbnail_url || '') + '"'
       ];
       csvRows.push(row.join(','));
     }
