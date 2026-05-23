@@ -133,7 +133,7 @@ html, body {
   box-shadow: var(--shadow-panel);
   backdrop-filter: blur(16px);
   z-index: 1000;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 /* ── Panel Sections ── */
@@ -147,7 +147,7 @@ html, body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .panel-section h3 {
