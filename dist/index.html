@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Malaysia Geo Catalog</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/maplibre-gl@3.6.0/dist/maplibre-gl.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <!-- Full-screen Map -->
+  <div id="map"></div>
+
+  <!-- Top HUD Header -->
+  <header id="header">
+    <h1><span>GEO</span> CATALOG</h1>
+    <div class="header-badge">
+      <span class="badge-item"><span class="num" id="badge-total">0</span> <span class="lbl">SCENES</span></span>
+      <span class="badge-item"><span class="num" id="badge-filtered">0</span> <span class="lbl">FILTERED</span></span>
+      <span class="status-dot"></span>
+    </div>
+  </header>
+
+  <!-- Floating Legend -->
+  <div id="legend">
+    <div class="legend-row"><span class="legend-swatch" style="background:#00d4aa"></span> State</div>
+    <div class="legend-row"><span class="legend-swatch" style="background:#ff4757"></span> Territory</div>
+  </div>
+
+  <!-- Floating HUD Panel (Right) -->
+  <div id="panel">
+
+    <!-- Selected Region -->
+    <div class="panel-section">
+      <h3>Selected Region</h3>
+      <div id="state-display">
+        <span class="state-icon" id="state-icon"></span>
+        <span class="state-text empty" id="state-text">Click state on map</span>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="panel-section">
+      <h3>Filter Parameters</h3>
+
+      <div class="filter-row">
+        <label>Cloud Max</label>
+        <input type="range" id="cloud-slider" min="0" max="100" value="50">
+        <span class="range-value" id="cloud-value">50%</span>
+      </div>
+
+      <div class="filter-row date-row">
+        <label>From</label>
+        <input type="date" id="date-from" class="date-input" min="2025-01-01" max="2025-12-31" placeholder="YYYY-MM-DD">
+        <span class="date-sep">→</span>
+        <input type="date" id="date-to" class="date-input" min="2025-01-01" max="2025-12-31" placeholder="YYYY-MM-DD">
+      </div>
+      <div class="date-hint">2025-01-01 to 2025-12-31</div>
+    </div>
+
+    <!-- Data Source Info -->
+    <div class="panel-section data-source">
+      <h3>Data Source</h3>
+      <div class="source-grid">
+        <div class="source-item">
+          <span class="source-label">Provider</span>
+          <span class="source-value">Microsoft Planetary Computer</span>
+        </div>
+        <div class="source-item">
+          <span class="source-label">Collection</span>
+          <span class="source-value">Sentinel-2 L2A</span>
+        </div>
+        <div class="source-item">
+          <span class="source-label">Date Range</span>
+          <span class="source-value">2025-01-01 — 2025-12-31</span>
+        </div>
+        <div class="source-item">
+          <span class="source-label">Cloud Filter</span>
+          <span class="source-value">&lt; 50% (STAC eo:cloud_cover)</span>
+        </div>
+        <div class="source-item">
+          <span class="source-label">Query BBOX</span>
+          <span class="source-value mono">99.5, 0.8, 119.5, 7.5</span>
+        </div>
+        <div class="source-item">
+          <span class="source-label">Total Scenes</span>
+          <span class="source-value" id="source-count">7,776</span>
+        </div>
+        <div class="source-item full-width">
+          <span class="source-label">State Overlap</span>
+          <span class="source-value">Precomputed via geopandas.sjoin (intersects) against Malaysia admin boundaries</span>
+        </div>
+        <div class="source-item full-width">
+          <span class="source-label">Limitations</span>
+          <span class="source-value">Scenes filtered by cloud cover &lt;50% at query time. State overlap is approximate (bounding box intersection). Thumbnails via PC render API.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scene List -->
+    <div class="panel-section">
+      <div id="scene-stats">
+        <span class="scene-stat"><strong id="stat-filtered">0</strong> SHOWN</span>
+        <span class="scene-stat"><strong id="stat-total">0</strong> TOTAL</span>
+      </div>
+
+      <div id="scene-table">
+        <div class="table-header">
+          <span>Scene ID</span>
+          <span>Date</span>
+          <span>Cloud</span>
+          <span>Tile</span>
+        </div>
+        <div id="scene-rows"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // DOM refs
+  var stateText = document.getElementById('state-text');
+  var stateIcon = document.getElementById('state-icon');
+  var badgeTotal = document.getElementById('badge-total');
+  var badgeFiltered = document.getElementById('badge-filtered');
+  var statFiltered = document.getElementById('stat-filtered');
+  var statTotal = document.getElementById('stat-total');
+  var cloudSlider = document.getElementById('cloud-slider');
+  var cloudValue = document.getElementById('cloud-value');
+  var dateFrom = document.getElementById('date-from');
+  var dateTo = document.getElementById('date-to');
+  var sceneRows = document.getElementById('scene-rows');
+
+  // State
+  var scenes = [];
+  var clickedGid = null;
+  var clickedName = null;
+
+  // Map init
+  if (!window.maplibregl) {
+    document.getElementById('map').innerHTML = '<p style="padding:40px;color:#ff4757">MapLibre GL failed to load.</p>';
+    return;
+  }
+
+  var map;
+  fetch('admin.geojson')
+    .then(function(r) { return r.json(); })
+    .then(function(geo) {
+      // Compute bounds
+      var bounds = new maplibregl.LngLatBounds();
+      geo.features.forEach(function(f) {
+        var rings = f.geometry.type === 'MultiPolygon'
+          ? f.geometry.coordinates.flat()
+          : f.geometry.coordinates;
+        rings.forEach(function(r) { r.forEach(function(c) { bounds.extend(c); }); });
+      });
+
+      map = new maplibregl.Map({
+        container: 'map',
+        style: {
+          version: 8,
+          sources: {
+            carto: {
+              type: 'raster',
+              tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'],
+              tileSize: 256,
+              attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }
+          },
+          layers: [{
+            id: 'carto',
+            type: 'raster',
+            source: 'carto',
+            paint: { 'raster-brightness-min': 0.2, 'raster-brightness-max': 0.8 }
+          }]
+        },
+        bounds: bounds,
+        fitBoundsOptions: { padding: 60, maxZoom: 8 },
+      });
+
+      map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+
+      map.on('load', function() {
+        map.addSource('admin', { type: 'geojson', data: geo, promoteId: 'gid' });
+
+        // Country outline (subtle)
+        map.addLayer({
+          id: 'country-outline',
+          type: 'line',
+          source: 'admin',
+          filter: ['==', ['get', 'level'], 'country'],
+          paint: { 
+            'line-color': '#334155',
+            'line-width': 1.5,
+            'line-opacity': 0.6
+          }
+        });
+
+        // State fill (dark with subtle color)
+        map.addLayer({
+          id: 'state-fill',
+          type: 'fill',
+          source: 'admin',
+          filter: ['==', ['get', 'level'], 'state'],
+          paint: {
+            'fill-color': [
+              'match', ['get','name'],
+              'Sabah','#0d4a3a','Sarawak','#0a3d30','Selangor','#0f4a35',
+              'Johor','#4a3a0d','Perak','#3a0d4a','Pahang','#0d3a4a',
+              'Kedah','#4a2a0d','Kelantan','#0d2a4a','Terengganu','#0d4a2a',
+              'Pulau Pinang','#4a0d2a','Perlis','#2a0d4a','Melaka','#4a1a0d',
+              'Negeri Sembilan','#0d4a4a','Kuala Lumpur','#4a0d15',
+              'Putrajaya','#0d154a','Labuan','#154a0d','#1a1d26'
+            ],
+            'fill-opacity': [
+              'case',
+              ['boolean', ['feature-state', 'hover'], false], 0.7,
+              0.35
+            ]
+          }
+        });
+
+        // State outline (cyan glow on hover)
+        map.addLayer({
+          id: 'state-outline',
+          type: 'line',
+          source: 'admin',
+          filter: ['==', ['get', 'level'], 'state'],
+          paint: { 
+            'line-color': [
+              'case',
+              ['boolean', ['feature-state', 'hover'], false], '#00d4aa',
+              '#475569'
+            ],
+            'line-width': [
+              'case',
+              ['boolean', ['feature-state', 'hover'], false], 2,
+              1
+            ],
+            'line-opacity': [
+              'case',
+              ['boolean', ['feature-state', 'hover'], false], 1,
+              0.4
+            ]
+          }
+        });
+
+        // Selected state (glowing highlight)
+        map.addLayer({
+          id: 'state-selected',
+          type: 'line',
+          source: 'admin',
+          filter: ['==', ['get', 'gid'], ''],
+          paint: {
+            'line-color': '#39ff14',
+            'line-width': 3,
+            'line-blur': 2,
+            'line-opacity': 0
+          }
+        });
+
+        // Hover behavior
+        var hoveredStateId = null;
+        
+        map.on('mousemove', 'state-fill', function(e) {
+          map.getCanvas().style.cursor = 'pointer';
+          if (e.features && e.features[0]) {
+            var featureId = e.features[0].id;
+            if (hoveredStateId !== null && hoveredStateId !== featureId) {
+              map.setFeatureState({ source: 'admin', id: hoveredStateId }, { hover: false });
+            }
+            if (hoveredStateId !== featureId) {
+              hoveredStateId = featureId;
+              map.setFeatureState({ source: 'admin', id: hoveredStateId }, { hover: true });
+            }
+          }
+        });
+
+        map.on('mouseleave', 'state-fill', function() {
+          map.getCanvas().style.cursor = '';
+          if (hoveredStateId !== null) {
+            map.setFeatureState({ source: 'admin', id: hoveredStateId }, { hover: false });
+            hoveredStateId = null;
+          }
+        });
+
+        // Click handler
+        map.on('click', 'state-fill', function(e) {
+          if (!e.features || !e.features[0]) return;
+          var f = e.features[0].properties;
+          clickedGid = f.gid;
+          clickedName = f.name;
+
+          stateText.textContent = f.name.toUpperCase();
+          stateText.className = 'state-text';
+          stateIcon.className = 'state-icon active';
+
+          // Glowing selected state
+          map.setFilter('state-selected', ['==', ['get', 'gid'], f.gid]);
+          map.setPaintProperty('state-selected', 'line-opacity', 1);
+
+          applyFilters();
+        });
+
+        // Deselect on background click
+        map.on('click', function(e) {
+          var features = map.queryRenderedFeatures(e.point, { layers: ['state-fill'] });
+          if (!features.length) {
+            clickedGid = null;
+            clickedName = null;
+            stateText.textContent = 'Click state on map';
+            stateText.className = 'state-text empty';
+            stateIcon.className = 'state-icon';
+            map.setPaintProperty('state-selected', 'line-opacity', 0);
+            applyFilters();
+          }
+        });
+      });
+    });
+
+  // Load scene data
+  fetch('s2_scenes_minimal.json')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      scenes = data.scenes || [];
+      badgeTotal.textContent = scenes.length;
+      statTotal.textContent = scenes.length;
+      applyFilters();
+    })
+    .catch(function(e) {
+      sceneRows.innerHTML = '<div class="empty-row">Failed to load scene data.</div>';
+    });
+
+  // Filter controls
+  cloudSlider.addEventListener('input', function() {
+    cloudValue.textContent = cloudSlider.value + '%';
+    applyFilters();
+  });
+  dateFrom.addEventListener('change', applyFilters);
+  dateTo.addEventListener('change', applyFilters);
+
+  // Filter logic
+  function applyFilters() {
+    var filtered = scenes;
+    var maxCloud = parseInt(cloudSlider.value, 10);
+
+    filtered = filtered.filter(function(s) {
+      return s.cloud_cover === null || s.cloud_cover <= maxCloud;
+    });
+
+    if (clickedGid) {
+      filtered = filtered.filter(function(s) {
+        return s.states && s.states.indexOf(clickedGid) !== -1;
+      });
+    }
+
+    if (dateFrom.value) {
+      var from = new Date(dateFrom.value + 'T00:00:00Z');
+      filtered = filtered.filter(function(s) {
+        return s.datetime && new Date(s.datetime) >= from;
+      });
+    }
+    if (dateTo.value) {
+      var to = new Date(dateTo.value + 'T23:59:59Z');
+      filtered = filtered.filter(function(s) {
+        return s.datetime && new Date(s.datetime) <= to;
+      });
+    }
+
+    badgeFiltered.textContent = filtered.length;
+    statFiltered.textContent = filtered.length;
+    renderTable(filtered);
+  }
+
+  // Render table
+  function renderTable(list) {
+    if (list.length === 0) {
+      sceneRows.innerHTML = '<div class="empty-row">No scenes match filters.</div>';
+      return;
+    }
+
+    var html = '';
+    var max = Math.min(list.length, 100);
+    for (var i = 0; i < max; i++) {
+      var s = list[i];
+      var date = s.datetime ? s.datetime.slice(0, 10) : '—';
+      var cloud = s.cloud_cover !== null ? s.cloud_cover.toFixed(0) + '%' : '—';
+      var cloudCls = 'cloud-low';
+      if (s.cloud_cover > 30) cloudCls = 'cloud-med';
+      if (s.cloud_cover > 60) cloudCls = 'cloud-high';
+      var sid = s.scene_id ? s.scene_id.slice(0, 24) : '—';
+      var tile = s.tile_id || '—';
+      html += '<div class="scene-row">' +
+        '<span title="' + (s.scene_id || '') + '">' + sid + '</span>' +
+        '<span>' + date + '</span>' +
+        '<span class="' + cloudCls + '">' + cloud + '</span>' +
+        '<span>' + tile + '</span>' +
+        '</div>';
+    }
+    if (list.length > max) {
+      html += '<div class="more-hint">Showing ' + max + ' of ' + list.length + ' scenes</div>';
+    }
+    sceneRows.innerHTML = html;
+  }
+
+})();
+</script>
+</body>
+</html>

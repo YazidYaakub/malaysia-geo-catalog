@@ -1,0 +1,545 @@
+/* ── Malaysia Geo Catalog — OSIRIS-Inspired Dark Operational Theme ── */
+
+:root {
+  /* OSIRIS Dark Palette */
+  --bg-deep: #0a0a0f;
+  --bg-panel: rgba(16, 18, 24, 0.92);
+  --bg-panel-solid: #101218;
+  --bg-input: #1a1d26;
+  --bg-hover: #252a36;
+  
+  /* Accent Colors */
+  --cyan: #00d4aa;
+  --cyan-glow: rgba(0, 212, 170, 0.4);
+  --neon-green: #39ff14;
+  --green-glow: rgba(57, 255, 20, 0.3);
+  --amber: #ffb800;
+  --amber-glow: rgba(255, 184, 0, 0.3);
+  --red: #ff4757;
+  --red-glow: rgba(255, 71, 87, 0.3);
+  
+  /* Text */
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-dim: #475569;
+  
+  /* Borders */
+  --border-subtle: rgba(148, 163, 184, 0.15);
+  --border-active: rgba(0, 212, 170, 0.5);
+  
+  /* Effects */
+  --shadow-glow: 0 0 20px rgba(0, 0, 0, 0.5);
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.4);
+  
+  /* Typography */
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Consolas', monospace;
+  --font-sans: 'Inter', 'SF Pro Display', -apple-system, sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  font-family: var(--font-mono);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+/* ── App Shell ── */
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Full-screen Map Base ── */
+#map {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+/* ── Top HUD Header ── */
+#header {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background: linear-gradient(180deg, rgba(10,10,15,0.95) 0%, rgba(10,10,15,0.8) 100%);
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 1000;
+  backdrop-filter: blur(12px);
+}
+
+#header h1 {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+#header h1 span {
+  color: var(--cyan);
+  text-shadow: 0 0 10px var(--cyan-glow);
+}
+
+.header-badge {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 11px;
+}
+
+.badge-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge-item .num {
+  font-weight: 700;
+  color: var(--cyan);
+  font-size: 13px;
+}
+
+.badge-item .lbl {
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 10px;
+}
+
+/* ── Floating HUD Panel (Right) ── */
+#panel {
+  position: absolute;
+  top: 60px;
+  right: 16px;
+  width: 380px;
+  max-height: calc(100% - 76px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(16px);
+  z-index: 1000;
+  overflow: hidden;
+}
+
+/* ── Panel Sections ── */
+.panel-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.panel-section:last-child {
+  border-bottom: none;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-section h3 {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-section h3::before {
+  content: '';
+  width: 3px;
+  height: 12px;
+  background: var(--cyan);
+  border-radius: 1px;
+}
+
+/* ── Selected State Display ── */
+#state-display {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-input);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+}
+
+#state-display .state-icon {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: all 0.2s;
+}
+
+#state-display .state-icon.active {
+  background: var(--neon-green);
+  box-shadow: 0 0 12px var(--green-glow);
+}
+
+#state-display .state-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.5px;
+}
+
+#state-display .state-text.empty {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* ── Filter Controls ── */
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.filter-row:last-child {
+  margin-bottom: 0;
+}
+
+.filter-row label {
+  font-size: 10px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  min-width: 70px;
+}
+
+/* Range Slider */
+.filter-row input[type="range"] {
+  flex: 1;
+  height: 3px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--bg-hover);
+  border-radius: 2px;
+  outline: none;
+}
+
+.filter-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--cyan);
+  cursor: pointer;
+  box-shadow: 0 0 10px var(--cyan-glow);
+  border: 2px solid var(--bg-panel-solid);
+}
+
+.filter-row .range-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cyan);
+  min-width: 36px;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+/* Date Inputs */
+.filter-row .date-input {
+  padding: 6px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-row .date-input:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan-glow);
+}
+
+.filter-row .date-input::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+  cursor: pointer;
+}
+
+.date-row {
+  align-items: center;
+}
+
+.date-row label {
+  min-width: 50px;
+}
+
+.date-sep {
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+.date-hint {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  margin-left: 62px;
+  font-family: var(--font-mono);
+}
+
+/* Data Source Panel */
+.panel-section.data-source {
+  background: rgba(0, 0, 0, 0.2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.source-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+
+.source-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.source-item.full-width {
+  grid-column: 1 / -1;
+}
+
+.source-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
+.source-value {
+  font-size: 11px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.source-value.mono {
+  font-family: var(--font-mono);
+  color: var(--cyan);
+}
+
+/* ── Scene Stats ── */
+#scene-stats {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--bg-input);
+  border-radius: 4px;
+}
+
+.scene-stat {
+  font-size: 10px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.scene-stat strong {
+  color: var(--text-primary);
+  font-size: 12px;
+  margin-right: 4px;
+}
+
+/* ── Scene Table ── */
+#scene-table {
+  flex: 1;
+  overflow-y: auto;
+  font-size: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+}
+
+#scene-table .table-header {
+  display: flex;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  border-bottom: 1px solid var(--border-subtle);
+  font-weight: 600;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+#scene-table .table-header span:nth-child(1) { flex: 2.5; }
+#scene-table .table-header span:nth-child(2) { flex: 1.2; }
+#scene-table .table-header span:nth-child(3) { flex: 0.8; text-align: right; }
+#scene-table .table-header span:nth-child(4) { flex: 1; text-align: center; }
+
+.scene-row {
+  display: flex;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: all 0.15s;
+}
+
+.scene-row:hover {
+  background: var(--bg-hover);
+}
+
+.scene-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-row span:nth-child(1) { 
+  flex: 2.5; 
+  color: var(--cyan);
+  font-family: var(--font-mono);
+}
+
+.scene-row span:nth-child(2) { 
+  flex: 1.2; 
+  color: var(--text-secondary);
+}
+
+.scene-row span:nth-child(3) { 
+  flex: 0.8; 
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.scene-row span:nth-child(4) { 
+  flex: 1; 
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+/* Cloud cover color coding */
+.scene-row .cloud-low { color: var(--neon-green); }
+.scene-row .cloud-med { color: var(--amber); }
+.scene-row .cloud-high { color: var(--red); }
+
+.empty-row, .more-hint {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.more-hint {
+  font-size: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ── Map Legend (Floating) ── */
+#legend {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  z-index: 100;
+  background: var(--bg-panel);
+  padding: 12px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(12px);
+  font-size: 10px;
+}
+
+.legend-row { 
+  display: flex; 
+  align-items: center; 
+  gap: 8px; 
+  margin: 4px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+}
+
+.legend-swatch { 
+  width: 10px; 
+  height: 10px; 
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255,255,255,0.2);
+}
+
+/* ── Scrollbar Styling ── */
+#scene-table::-webkit-scrollbar {
+  width: 6px;
+}
+
+#scene-table::-webkit-scrollbar-track {
+  background: var(--bg-input);
+}
+
+#scene-table::-webkit-scrollbar-thumb {
+  background: var(--text-dim);
+  border-radius: 3px;
+}
+
+#scene-table::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* ── Status Indicators ── */
+.status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neon-green);
+  box-shadow: 0 0 8px var(--green-glow);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* ── MapLibre Overrides ── */
+.maplibregl-canvas {
+  outline: none;
+}
+
+.maplibregl-ctrl-group {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 6px !important;
+  overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+  background: transparent !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+.maplibregl-ctrl-group button:last-child {
+  border-bottom: none !important;
+}
+
+.maplibregl-ctrl-icon {
+  filter: invert(0.8);
+}
