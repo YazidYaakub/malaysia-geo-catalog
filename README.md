@@ -2,8 +2,6 @@
 
 A static browser-based geospatial dashboard for exploring Malaysia administrative boundaries and Sentinel-2 satellite imagery. Built with vanilla HTML/CSS/JS, MapLibre GL JS, and STAC APIs.
 
-**Live Demo:** https://your-username.github.io/malaysia-geo-catalog/
-
 ---
 
 ## Project Overview
@@ -150,7 +148,6 @@ This repository includes a GitHub Actions workflow that deploys automatically on
 
 3. **Deploy:**
    - Push to `main` triggers automatic deployment
-   - Site available at: `https://your-username.github.io/malaysia-geo-catalog/`
 
 ### Manual Deployment
 
